@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -68,11 +69,15 @@ fun isValidWhatsApp(raw: String) = phoneRegex.matches(normalizePhone(raw))
 fun isValidPackage(raw: String) = packageRegex.matches(raw.trim())
 fun isValidUrl(raw: String) = raw.trim().let { it.startsWith("https://") && android.util.Patterns.WEB_URL.matcher(it).matches() }
 
-/** New request form, also used to edit/resubmit — SPEC.md §5.5. */
+/**
+ * New request form, also used to edit/resubmit — SPEC.md §5.5.
+ * [restartFromId] prefills a new request from a cancelled / refunded / rejected one ("Start again").
+ */
 @Composable
-fun RequestFormScreen(nav: NavController, session: Session, requestId: String?) {
+fun RequestFormScreen(nav: NavController, session: Session, requestId: String?, restartFromId: String? = null) {
     val runner = rememberActionRunner()
     var existing by remember { mutableStateOf<TestRequest?>(null) }
+    var restartFrom by remember { mutableStateOf<TestRequest?>(null) }
     var form by rememberSaveable(stateSaver = formSaver) { mutableStateOf(RequestForm(contactEmail = session.email)) }
     var loaded by remember { mutableStateOf(false) }
     var consent by rememberSaveable { mutableStateOf(requestId != null) }
@@ -82,6 +87,11 @@ fun RequestFormScreen(nav: NavController, session: Session, requestId: String?) 
         if (requestId != null) {
             Repository.request(requestId).first()?.let {
                 existing = it
+                if (form.appName.isBlank()) form = RequestForm.from(it)
+            }
+        } else if (restartFromId != null) {
+            Repository.request(restartFromId).first()?.let {
+                restartFrom = it
                 if (form.appName.isBlank()) form = RequestForm.from(it)
             }
         } else if (form.fullName.isBlank()) {
@@ -107,7 +117,12 @@ fun RequestFormScreen(nav: NavController, session: Session, requestId: String?) 
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         GradientHeader(
-            title = if (requestId == null) "New Request" else if (resubmit) "Update & Resubmit" else "Edit Request",
+            title = when {
+                restartFromId != null -> "Start Again"
+                requestId == null -> "New Request"
+                resubmit -> "Update & Resubmit"
+                else -> "Edit Request"
+            },
             subtitle = "Closed testing details",
             onBack = { nav.popBackStack() },
         )
@@ -115,6 +130,17 @@ fun RequestFormScreen(nav: NavController, session: Session, requestId: String?) 
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            restartFrom?.let {
+                SectionCard(title = "Starting again", icon = Icons.Default.Replay, accent = Indigo) {
+                    Text(
+                        "Details are copied from your earlier request (${it.status.label.lowercase()}). Review or edit them, then submit — this creates a new request.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (it.statusNote.isNotBlank()) {
+                        Text("Earlier note: ${it.statusNote}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
             if (resubmit && existing?.statusNote?.isNotBlank() == true) {
                 SectionCard(title = "What we need from you", accent = Pink) {
                     Text(existing!!.statusNote)
@@ -178,9 +204,9 @@ fun RequestFormScreen(nav: NavController, session: Session, requestId: String?) 
                     val req = existing
                     if (req == null) {
                         runner.run("Request submitted") {
-                            val id = Repository.createRequest(clean)
-                            nav.popBackStack()
-                            nav.navigate(Routes.request(id))
+                            val id = Repository.createRequest(clean, restartFrom?.id)
+                            // Drop the form (and the old request when starting again) from the back stack.
+                            nav.navigate(Routes.request(id)) { popUpTo(Routes.HOME) }
                         }
                     } else {
                         runner.run(if (resubmit) "Resubmitted" else "Saved", after = { nav.popBackStack() }) {

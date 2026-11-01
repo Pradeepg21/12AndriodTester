@@ -69,6 +69,7 @@ object Routes {
     const val NEW_REQUEST = "request/new"
     const val REQUEST = "request/{id}"
     const val EDIT = "request/{id}/edit"
+    const val RESTART = "request/{id}/restart"
     const val PAY = "request/{id}/pay"
     const val CHAT = "request/{id}/chat"
     const val HELP = "help"
@@ -79,6 +80,7 @@ object Routes {
 
     fun request(id: String) = "request/$id"
     fun edit(id: String) = "request/$id/edit"
+    fun restart(id: String) = "request/$id/restart"
     fun pay(id: String) = "request/$id/pay"
     fun chat(id: String) = "request/$id/chat"
 }
@@ -162,6 +164,7 @@ private fun AppNavHost(nav: NavHostController, session: Session) {
         composable(Routes.NEW_REQUEST) { RequestFormScreen(nav, session, requestId = null) }
         composable(Routes.REQUEST) { RequestDetailScreen(nav, session, it.arguments?.getString("id").orEmpty()) }
         composable(Routes.EDIT) { RequestFormScreen(nav, session, it.arguments?.getString("id")) }
+        composable(Routes.RESTART) { RequestFormScreen(nav, session, requestId = null, restartFromId = it.arguments?.getString("id")) }
         composable(Routes.PAY) { PaymentScreen(nav, it.arguments?.getString("id").orEmpty()) }
         composable(Routes.CHAT) { ChatScreen(nav, session, it.arguments?.getString("id").orEmpty()) }
         composable(Routes.HELP) { HelpScreen(nav) }

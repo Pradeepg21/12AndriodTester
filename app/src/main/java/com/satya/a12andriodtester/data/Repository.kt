@@ -84,15 +84,17 @@ object Repository {
         )
     }
 
-    suspend fun createRequest(form: RequestForm): String {
+    /** [restartedFrom] is the cancelled / refunded / rejected request the user started again from. */
+    suspend fun createRequest(form: RequestForm, restartedFrom: String? = null): String {
         val s = session()
         val doc = requests.document()
+        val submitNote = restartedFrom?.let { "Started again from earlier request $it" }.orEmpty()
         val data = form.toMap() + actorFields() + mapOf(
             "userId" to s.uid,
             "status" to RequestStatus.PAYMENT_PENDING.name,
             "resumeStatus" to null,
             "statusNote" to "",
-            "statusHistory" to listOf(event(RequestStatus.SUBMITTED), event(RequestStatus.PAYMENT_PENDING)),
+            "statusHistory" to listOf(event(RequestStatus.SUBMITTED, submitNote), event(RequestStatus.PAYMENT_PENDING)),
             "payment" to mapOf("amount" to 0),
             "createdAt" to FieldValue.serverTimestamp(),
         )

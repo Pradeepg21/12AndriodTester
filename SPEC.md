@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Spec version** | 1.2.5 |
-| **App version at this spec** | versionName `1.2.5` / versionCode `10` |
+| **Spec version** | 1.3.1 |
+| **App version at this spec** | versionName `1.3.1` / versionCode `13` |
 | **Package** | `com.satya.a12andriodtester` |
-| **Last updated** | 2026-10-11 |
+| **Last updated** | 2026-11-01 |
 | **Status** | Approved v1 scope — remaining questions in §14 |
 
 > **This file is the source of truth.** Every feature or code change must be checked against this spec first.
@@ -79,6 +79,10 @@ Steps are shown as a **progress stepper at the top of the request screen** (and 
 - `CANCELLED` — user cancelled before paying. Final.
 - `REJECTED` — admin cannot serve the request (reason given). Final.
 
+**Stopped requests** (`CANCELLED`, `REFUNDED`, `REJECTED`) move to the **Completed** tab. Their stepper shows the steps reached with green checks, every step never reached crossed out in red (red ✕ bullet, struck-through label), and the outcome (Cancelled / Refunded / Rejected) as a final row below "Completed"; the card progress bar is full in the outcome colour. While paused (`NEEDS_INFO`, `ON_HOLD`, `REFUND_REQUESTED`) the active step carries the side-state chip.
+
+**Start again:** on a stopped request the user sees **Start again**, which opens the request form prefilled from it (with the earlier note shown). The user can edit anything, accepts the consent again and submits a **new** request (normal flow, new payment); the old request stays as a record and the new one's `SUBMITTED` history note names it. `NEEDS_INFO` keeps using Edit & resubmit on the same request.
+
 Rules:
 - Each status transition is validated (only allowed next states; only the permitted role) in the app **and** in Security Rules.
 - Every transition writes an audit record (§8) and triggers notifications (§9).
@@ -91,8 +95,8 @@ Users can have **multiple requests active at the same time**. Requests are group
 |---|---|
 | **New** | `SUBMITTED`, `PAYMENT_PENDING`, `PAYMENT_SUBMITTED`, and `NEEDS_INFO`/`ON_HOLD` paused from these |
 | **In Progress** | `PAYMENT_VERIFIED` → `REPORT_READY`, and `NEEDS_INFO`/`ON_HOLD` paused from these |
-| **Completed** | `COMPLETED` |
-| **Refunds & Closed** *(added)* | `REFUND_REQUESTED`, `REFUNDED`, `CANCELLED`, `REJECTED` |
+| **Completed** | `COMPLETED`, and the stopped outcomes `CANCELLED`, `REFUNDED`, `REJECTED` |
+| **Refund requests** | `REFUND_REQUESTED` (awaiting the admin's decision) |
 
 ### 4.2 Refund Rules
 - A refund can be requested only **after payment** and **before testing starts**: statuses `PAYMENT_SUBMITTED`, `PAYMENT_VERIFIED`, `INTERNAL_VERIFICATION`, `EMAILS_SHARED`, `EMAILS_ADDED` (and `ON_HOLD`/`NEEDS_INFO` paused from one of these).
@@ -135,15 +139,15 @@ Fields (all required unless noted):
 
 Email, package name and opt-in link fields strip whitespace as you type (keyboards can auto-insert a space after "."); autocorrect is off for them. Same for the login email field.
 
-The same form is used to **edit and resubmit** when the request is in `NEEDS_INFO`.
+The same form is used to **edit and resubmit** when the request is in `NEEDS_INFO`, and — prefilled, creating a new request — to **Start again** from a cancelled, refunded or rejected request (§4).
 
 ### 5.6 Payment (manual UPI, two steps)
-- **Step A — Scan & Pay:** shows the UPI QR image, UPI ID, payee name and amount ₹499 (all from `config/app`, editable by admin in Admin Settings). Button "Pay with UPI app" opens a `upi://pay` intent as a shortcut. Refund note (§4.2) shown. Button "I have paid → Next".
+- **Step A — Scan & Pay:** shows the UPI QR image, UPI ID and amount ₹499 (all from `config/app`, editable by admin in Admin Settings). The payee name is not displayed on this screen; it is only passed to the UPI app. Button "Pay with UPI app" opens a `upi://pay` intent as a shortcut. Refund note (§4.2) shown. Button "I have paid → Next".
 - **Step B — Upload screenshot:** pick the screenshot from gallery, optional UTR / transaction ID, submit → `PAYMENT_SUBMITTED`; admin is notified (push + email).
 - Admin views the screenshot and taps **Verify payment** or **Payment not received** (reason).
 
 ### 5.7 Completed Apps
-- The **Completed** tab lists the user's completed requests.
+- The **Completed** tab lists the user's completed requests, plus cancelled, refunded and rejected ones (with Start again, §4). The home header "Completed" count counts only `COMPLETED`.
 - Open any to view/download the **final report** at any time.
 - Admin sees the completed list for all users.
 
@@ -155,7 +159,7 @@ The same form is used to **edit and resubmit** when the request is in `NEEDS_INF
 
 ### 5.9 Help
 - Re-open welcome/onboarding guide.
-- FAQ (incl. refund rule, what the testers do, and that production access is not guaranteed), contact support email, app version, **Privacy policy** link (§10).
+- FAQ (incl. refund rule, starting again after cancel/refund/rejection, what the testers do, and that production access is not guaranteed), contact support email, app version, **Privacy policy** link (§10).
 
 ### 5.10 Profile
 - Name, email, WhatsApp number (editable), sign out, delete account (Play policy requirement).
@@ -243,11 +247,12 @@ config/app                                     (admin-editable, readable by sign
 - **Core message** (listing, feature graphic, video, onboarding): *Real testing, real feedback — 12 real testers actually use your app for 14 days. Not a tester swap.* Present the service as genuine testing with real feedback (Play policy). Never word it as a way to "unlock", "bypass" or merely satisfy the 12-tester requirement, and never promise that Google will approve production access.
 - Professional, **colourful** Material 3 look: vibrant indigo/violet/teal palette, gradient headers, rounded cards, colour-coded status chips, icons on every step.
 - Light and dark theme.
-- Edge-to-edge: bottom buttons, the New Request button and list ends always sit above the system navigation bar (3-button or gesture).
+- Edge-to-edge: `enableEdgeToEdge()` in `MainActivity` sets transparent system bars (the deprecated `statusBarColor`/`navigationBarColor` theme attributes are not used); bottom buttons, the New Request button and list ends always sit above the system navigation bar (3-button or gesture).
 - Accessible contrast. v1 is English only.
 
 ## 12. Non-Functional
 - Offline-tolerant (Firestore cache).
+- Release builds are shrunk and obfuscated with R8 (`optimization { enable = true }`, rules in `app/proguard-rules.pro`); the mapping file ships inside the AAB for deobfuscated Play crash reports.
 - Analytics via Firebase Analytics. Crashlytics to be added before Play release.
 
 ## 13. Versioning & Change Process (MANDATORY)
@@ -261,7 +266,7 @@ config/app                                     (admin-editable, readable by sign
 5. Keep the header table (top of this file) in sync with `app/build.gradle.kts`.
 6. After uploading a build to Play Console, update **Last versionCode uploaded to Play** below.
 
-**Last versionCode uploaded to Play:** `7` (versionName 1.2.2) — next upload must use `8` or higher.
+**Last versionCode uploaded to Play:** `8` (versionName 1.2.3) — next upload must use `9` or higher.
 
 ## 14. Decisions & Open Questions
 
@@ -294,3 +299,6 @@ config/app                                     (admin-editable, readable by sign
 | 2026-10-05 | 1.2.3 | 1.2.3 / 8 | versionCode 7 already used in Play Console → bumped to 8. Live UPI payment config set (QR image, UPI ID, payee) in `config/app`. §13 now tracks the last versionCode uploaded to Play. |
 | 2026-10-11 | 1.2.4 | 1.2.4 / 9 | Play-policy wording: core message is now "Real testing, real feedback" (onboarding page 1, store listing, feature graphic, screenshot and video captions) instead of "Production-ready in 14–15 days". New FAQs: what the testers do; production access not guaranteed. Decided to keep the UPI QR payment (§14). |
 | 2026-10-11 | 1.2.5 | 1.2.5 / 10 | Privacy policy added (`docs/privacy-policy.html`, GitHub Pages); "Privacy policy" button in Help → About; URL set in the store listing. |
+| 2026-10-15 | 1.2.6 | 1.2.6 / 11 | Play warnings: R8 shrinking + obfuscation enabled for release (was off → 1% obfuscation); removed deprecated `statusBarColor`/`navigationBarColor` theme attributes (edge-to-edge handled by `enableEdgeToEdge()`). §13 last uploaded code → 8. |
+| 2026-10-17 | 1.3.0 | 1.3.0 / 12 | Cancelled, refunded and rejected requests move to the Completed tab; stepper crosses out unreached steps in red and shows the outcome below "Completed"; paused requests tag the active step. New **Start again** (prefilled, editable form → new request). "Refunds & Closed" tab is now "Refund requests" (`REFUND_REQUESTED` only). New FAQ. |
+| 2026-11-01 | 1.3.1 | 1.3.1 / 13 | Payment screen no longer displays the payee name (still sent to the UPI app, still set in Admin Settings). Live UPI config replaced (new QR, UPI ID, payee) in `config/app`; old QR image deleted from Storage. |

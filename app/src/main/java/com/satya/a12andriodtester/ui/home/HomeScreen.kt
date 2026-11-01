@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.satya.a12andriodtester.data.RequestCategory
+import com.satya.a12andriodtester.data.RequestStatus
 import com.satya.a12andriodtester.data.Repository
 import com.satya.a12andriodtester.data.Session
 import com.satya.a12andriodtester.ui.Routes
@@ -83,7 +84,7 @@ fun HomeScreen(nav: NavController, session: Session) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         Stat("${list.size}", "Requests")
                         Stat("${list.count { it.tab == RequestCategory.IN_PROGRESS }}", "In progress")
-                        Stat("${list.count { it.tab == RequestCategory.COMPLETED }}", "Completed")
+                        Stat("${list.count { it.status == RequestStatus.COMPLETED }}", "Completed")
                         Stat("$actionCount", "Action needed")
                     }
                 }
@@ -103,10 +104,13 @@ fun HomeScreen(nav: NavController, session: Session) {
                         RequestCategory.NEW -> "No new requests"
                         RequestCategory.IN_PROGRESS -> "Nothing in progress yet"
                         RequestCategory.COMPLETED -> "No completed apps yet"
-                        RequestCategory.CLOSED -> "No refunds or closed requests"
+                        RequestCategory.REFUNDS -> "No refund requests"
                     },
-                    emptyMessage = if (tab == RequestCategory.NEW) "Tap “New Request” to start closed testing for your app."
-                    else "Requests will appear here as they move forward.",
+                    emptyMessage = when (tab) {
+                        RequestCategory.NEW -> "Tap “New Request” to start closed testing for your app."
+                        RequestCategory.COMPLETED -> "Completed, cancelled and refunded requests appear here."
+                        else -> "Requests will appear here as they move forward."
+                    },
                     onOpen = { nav.navigate(Routes.request(it.id)) },
                 )
             }

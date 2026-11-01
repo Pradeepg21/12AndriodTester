@@ -71,6 +71,8 @@ private val faqs = listOf(
         "Testing runs for 14 days. Keep your closed test active and do not remove testers during this time. The app shows “Day X of 14”.",
     "Can I get a refund?" to
         "Yes — after payment you can request a refund from the request screen until testing starts. Once testing begins, refunds are not possible.",
+    "My request was cancelled, refunded or rejected — can I try again?" to
+        "Yes. Open it from the Completed tab and tap “Start again”. Your earlier details are filled in for you — edit anything, then submit as a new request.",
     "Can I submit more than one app?" to
         "Yes. Each app is a separate request and you can track all of them from the home screen.",
     "How fast will support reply?" to

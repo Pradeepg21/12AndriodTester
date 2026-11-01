@@ -113,5 +113,5 @@ fun categoryColor(category: RequestCategory): Color = when (category) {
     RequestCategory.NEW -> Amber
     RequestCategory.IN_PROGRESS -> Violet
     RequestCategory.COMPLETED -> Emerald
-    RequestCategory.CLOSED -> Slate
+    RequestCategory.REFUNDS -> Pink
 }

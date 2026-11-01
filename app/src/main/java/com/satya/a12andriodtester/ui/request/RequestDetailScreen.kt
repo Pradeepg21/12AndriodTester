@@ -171,7 +171,7 @@ private fun StatusCard(r: TestRequest, admin: Boolean) {
 private fun UserActions(nav: NavController, r: TestRequest) {
     val runner = rememberActionRunner()
     var dialog by remember { mutableStateOf<DialogKind?>(null) }
-    val hasAny = r.status in setOf(SUBMITTED, PAYMENT_PENDING, EMAILS_SHARED, NEEDS_INFO) || r.refundAllowed
+    val hasAny = r.status in setOf(SUBMITTED, PAYMENT_PENDING, EMAILS_SHARED, NEEDS_INFO) || r.status.isStopped || r.refundAllowed
 
     if (hasAny) {
         SectionCard(title = "What to do next", icon = Icons.Default.TouchApp, accent = Indigo) {
@@ -189,6 +189,13 @@ private fun UserActions(nav: NavController, r: TestRequest) {
                     PrimaryButton("I have added all 12 emails", Emerald) { dialog = DialogKind.CONFIRM_EMAILS }
                 }
                 NEEDS_INFO -> PrimaryButton("Edit & resubmit", Pink) { nav.navigate(Routes.edit(r.id)) }
+                CANCELLED, REFUNDED, REJECTED -> {
+                    Text(
+                        "Want to try again? Your details from this request are filled in for you — review or edit them, then submit as a new request.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    PrimaryButton("Start again", Indigo) { nav.navigate(Routes.restart(r.id)) }
+                }
                 else -> Unit
             }
             if (r.refundAllowed) {

@@ -163,7 +163,6 @@ private fun ScanAndPay(req: TestRequest, config: AppConfig, onNext: () -> Unit) 
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("UPI ID", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(config.upiId, style = MaterialTheme.typography.titleMedium)
-                            if (config.payeeName.isNotBlank()) Text(config.payeeName, style = MaterialTheme.typography.bodySmall)
                         }
                         IconButton(onClick = {
                             scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("UPI ID", config.upiId))) }

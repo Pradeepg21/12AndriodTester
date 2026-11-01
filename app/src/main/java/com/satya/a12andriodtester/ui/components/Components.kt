@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -21,7 +24,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CurrencyRupee
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -48,10 +54,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.satya.a12andriodtester.data.RequestStatus
 import com.satya.a12andriodtester.ui.theme.BrandGradient
 import com.satya.a12andriodtester.ui.theme.Emerald
+import com.satya.a12andriodtester.ui.theme.Rose
 import com.satya.a12andriodtester.ui.theme.statusColor
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -130,49 +138,122 @@ fun StepProgress(step: Int, color: Color, modifier: Modifier = Modifier) {
     )
 }
 
-/** Vertical workflow stepper — SPEC.md §4. */
+private enum class StepState { DONE, ACTIVE, PENDING, SKIPPED }
+
+/** Bar position for cards: closed requests (completed or stopped) show a full bar. */
+fun progressStep(step: Int, status: RequestStatus) =
+    if (status.isStopped) RequestStatus.mainFlow.size else step
+
+/**
+ * Vertical workflow stepper — SPEC.md §4.
+ * Stopped requests (cancelled / refunded / rejected) cross out the steps never reached in red
+ * and show the outcome as a final row; paused requests tag the active step with the side state.
+ */
 @Composable
 fun WorkflowStepper(currentStep: Int, currentStatus: RequestStatus, modifier: Modifier = Modifier) {
+    val stopped = currentStatus.isStopped
+    val paused = !currentStatus.isMainFlow && !stopped
     Column(modifier) {
         RequestStatus.mainFlow.forEachIndexed { index, s ->
-            val done = s.step < currentStep || (s == RequestStatus.COMPLETED && currentStatus == RequestStatus.COMPLETED)
-            val active = s.step == currentStep && !done
-            val color = when {
-                done -> Emerald
-                active -> statusColor(s)
-                else -> MaterialTheme.colorScheme.outlineVariant
+            val state = when {
+                stopped -> if (s.step <= currentStep) StepState.DONE else StepState.SKIPPED
+                currentStatus == RequestStatus.COMPLETED || s.step < currentStep -> StepState.DONE
+                s.step == currentStep -> StepState.ACTIVE
+                else -> StepState.PENDING
             }
-            Row(verticalAlignment = Alignment.Top) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val color = when (state) {
+                StepState.DONE -> Emerald
+                StepState.ACTIVE -> if (paused) statusColor(currentStatus) else statusColor(s)
+                StepState.PENDING -> MaterialTheme.colorScheme.outlineVariant
+                StepState.SKIPPED -> Rose
+            }
+            val nextSkipped = stopped && s.step + 1 > currentStep
+            StepRow(
+                showConnector = index < RequestStatus.mainFlow.lastIndex || stopped,
+                connectorColor = when {
+                    nextSkipped -> Rose.copy(alpha = 0.35f)
+                    state == StepState.DONE -> Emerald
+                    else -> MaterialTheme.colorScheme.outlineVariant
+                },
+                bullet = {
                     Box(
                         Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(if (done || active) color else Color.Transparent)
-                            .border(2.dp, color, CircleShape),
+                            .background(
+                                when (state) {
+                                    StepState.DONE, StepState.ACTIVE -> color
+                                    StepState.SKIPPED -> Rose.copy(alpha = 0.08f)
+                                    StepState.PENDING -> Color.Transparent
+                                }
+                            )
+                            .border(if (state == StepState.SKIPPED) 1.5.dp else 2.dp, color, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (done) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                        else Text(
-                            "${s.step}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (active) Color.White else color,
-                        )
+                        when (state) {
+                            StepState.DONE -> Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            StepState.SKIPPED -> Icon(Icons.Default.Close, null, tint = Rose, modifier = Modifier.size(15.dp))
+                            else -> Text(
+                                "${s.step}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (state == StepState.ACTIVE) Color.White else color,
+                            )
+                        }
                     }
-                    if (index < RequestStatus.mainFlow.lastIndex) {
-                        Box(Modifier.width(2.dp).height(18.dp).background(if (done) Emerald else MaterialTheme.colorScheme.outlineVariant))
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
+                },
+            ) {
                 Text(
                     s.label,
-                    modifier = Modifier.padding(top = 4.dp),
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                    color = if (done || active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (state == StepState.ACTIVE) FontWeight.Bold else FontWeight.Normal,
+                    textDecoration = if (state == StepState.SKIPPED) TextDecoration.LineThrough else null,
+                    color = when (state) {
+                        StepState.DONE, StepState.ACTIVE -> MaterialTheme.colorScheme.onSurface
+                        StepState.SKIPPED -> Rose.copy(alpha = 0.75f)
+                        StepState.PENDING -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
+                if (state == StepState.ACTIVE && paused) StatusChip(currentStatus, Modifier.padding(top = 4.dp))
             }
         }
+        if (stopped) {
+            val c = statusColor(currentStatus)
+            StepRow(
+                showConnector = false,
+                connectorColor = Color.Transparent,
+                bullet = {
+                    Box(
+                        Modifier.size(28.dp).clip(CircleShape).background(c),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(outcomeIcon(currentStatus), null, tint = Color.White, modifier = Modifier.size(16.dp)) }
+                },
+            ) {
+                Text(currentStatus.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = c)
+            }
+        }
+    }
+}
+
+private fun outcomeIcon(status: RequestStatus): ImageVector = when (status) {
+    RequestStatus.REFUNDED -> Icons.Default.CurrencyRupee
+    RequestStatus.REJECTED -> Icons.Default.Block
+    else -> Icons.Default.Close
+}
+
+@Composable
+private fun StepRow(
+    showConnector: Boolean,
+    connectorColor: Color,
+    bullet: @Composable () -> Unit,
+    label: @Composable ColumnScope.() -> Unit,
+) {
+    Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.Top) {
+        Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            bullet()
+            if (showConnector) Box(Modifier.width(2.dp).weight(1f).heightIn(min = 18.dp).background(connectorColor))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.padding(top = 4.dp, bottom = if (showConnector) 8.dp else 0.dp), content = label)
     }
 }
 

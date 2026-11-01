@@ -17,8 +17,8 @@ android {
         minSdk = 26
         targetSdk = 37
         // Bump on EVERY code change — see SPEC.md §13.
-        versionCode = 10
-        versionName = "1.2.5"
+        versionCode = 13
+        versionName = "1.3.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -40,8 +40,12 @@ android {
     buildTypes {
         release {
             if (keystoreFile.exists()) signingConfig = signingConfigs.getByName("upload")
+            // R8 shrink + obfuscate (Play "DEX code optimization" check). Rules: proguard-rules.pro.
             optimization {
-                enable = false
+                enable = true
+                keepRules {
+                    files.add(file("proguard-rules.pro"))
+                }
             }
         }
     }

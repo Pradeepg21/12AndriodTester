@@ -5,7 +5,7 @@ enum class RequestCategory(val label: String) {
     NEW("New"),
     IN_PROGRESS("In Progress"),
     COMPLETED("Completed"),
-    CLOSED("Refunds & Closed"),
+    REFUNDS("Refund requests"),
 }
 
 /** Request workflow — SPEC.md §4. [step] is the 1-based position in the main flow, 0 for side states. */
@@ -24,11 +24,14 @@ enum class RequestStatus(val step: Int, val label: String, val userHint: String,
     NEEDS_INFO(0, "Needs information", "We need a few corrections. Edit your request and resubmit.", "Waiting for the user to update details."),
     ON_HOLD(0, "On hold", "Your request is on hold.", "On hold. Resume when ready."),
     REFUND_REQUESTED(0, "Refund requested", "Your refund request is being reviewed.", "Approve or decline the refund."),
-    REFUNDED(0, "Refunded", "Your payment has been refunded.", "Refunded."),
-    CANCELLED(0, "Cancelled", "This request was cancelled.", "Cancelled by user."),
-    REJECTED(0, "Rejected", "This request could not be accepted.", "Rejected.");
+    REFUNDED(0, "Refunded", "Your payment has been refunded. You can start again anytime.", "Refunded."),
+    CANCELLED(0, "Cancelled", "This request was cancelled. You can start again anytime.", "Cancelled by user."),
+    REJECTED(0, "Rejected", "This request could not be accepted. Check the note, then start again with updated details.", "Rejected.");
 
     val isMainFlow get() = step > 0
+
+    /** Closed without completing — shown under Completed with the unreached steps crossed out. */
+    val isStopped get() = this in stopped
 
     companion object {
         val mainFlow = entries.filter { it.isMainFlow }
@@ -42,6 +45,9 @@ enum class RequestStatus(val step: Int, val label: String, val userHint: String,
         /** Statuses from which the user may cancel (before paying). */
         val cancellable = setOf(SUBMITTED, PAYMENT_PENDING)
 
+        /** Final statuses other than COMPLETED; the user may start again from these. */
+        val stopped = setOf(CANCELLED, REFUNDED, REJECTED)
+
         /** Admin "move to next step" transitions in the main flow. */
         val adminNext = mapOf(
             PAYMENT_SUBMITTED to PAYMENT_VERIFIED,
@@ -53,9 +59,9 @@ enum class RequestStatus(val step: Int, val label: String, val userHint: String,
 }
 
 fun categoryOf(status: RequestStatus, resumeStatus: RequestStatus?): RequestCategory = when (status) {
-    RequestStatus.COMPLETED -> RequestCategory.COMPLETED
-    RequestStatus.REFUND_REQUESTED, RequestStatus.REFUNDED,
-    RequestStatus.CANCELLED, RequestStatus.REJECTED -> RequestCategory.CLOSED
+    RequestStatus.COMPLETED, RequestStatus.REFUNDED,
+    RequestStatus.CANCELLED, RequestStatus.REJECTED -> RequestCategory.COMPLETED
+    RequestStatus.REFUND_REQUESTED -> RequestCategory.REFUNDS
     RequestStatus.NEEDS_INFO, RequestStatus.ON_HOLD ->
         categoryOf(resumeStatus ?: RequestStatus.SUBMITTED, null)
     else -> if (status.step <= RequestStatus.PAYMENT_SUBMITTED.step) RequestCategory.NEW else RequestCategory.IN_PROGRESS

@@ -48,6 +48,7 @@ import com.satya.a12andriodtester.ui.components.EmptyState
 import com.satya.a12andriodtester.ui.components.StatusChip
 import com.satya.a12andriodtester.ui.components.StepProgress
 import com.satya.a12andriodtester.ui.components.pretty
+import com.satya.a12andriodtester.ui.components.progressStep
 import com.satya.a12andriodtester.ui.theme.Rose
 import com.satya.a12andriodtester.ui.theme.categoryColor
 import com.satya.a12andriodtester.ui.theme.statusColor
@@ -138,7 +139,7 @@ fun RequestCard(req: TestRequest, admin: Boolean, onClick: () -> Unit) {
                         Text("Day $it of 14", style = MaterialTheme.typography.labelMedium, color = color)
                     }
                 }
-                StepProgress(req.effectiveStep, color)
+                StepProgress(progressStep(req.effectiveStep, req.status), color)
                 Text(
                     if (admin) req.status.adminHint else req.status.userHint,
                     style = MaterialTheme.typography.bodySmall,
